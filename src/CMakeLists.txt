@@ -186,7 +186,7 @@ SET(forces_SOURCES
 	Forces/AttractionPlane.cpp
 	Forces/RepulsiveKeplerPoinsot.cpp
 	Forces/RepulsiveSphereMoving.cpp
-
+	Forces/AlignmentTrap.cpp
 )
 
 SET(box_SOURCES

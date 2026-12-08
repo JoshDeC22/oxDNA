@@ -31,6 +31,9 @@
 #include "RepulsiveSphereMoving.h"
 #include "RepulsiveKeplerPoinsot.h"
 
+// Custom implementations
+#include "AlignmentTrap.h"
+
 // metadynamics-related forces
 #include "Metadynamics/LTCoordination.h"
 #include "Metadynamics/LT2DCOMTrap.h"
@@ -38,6 +41,7 @@
 #include "Metadynamics/LTCOMAngleTrap.h"
 #include "Metadynamics/LTCOMTrap.h"
 
+#include <memory>
 #include <nlohmann/json.hpp>
 
 #include <fstream>
@@ -98,6 +102,7 @@ void ForceFactory::add_force(input_file &inp, std::vector<BaseParticle *> &parti
 	else if(type_str.compare("meta_coordination") == 0) extF = std::make_shared<LTCoordination>();
 	else if(type_str.compare("repulsive_sphere_moving") == 0) extF = std::make_shared<RepulsiveSphereMoving>();
 	else if(type_str.compare("repulsive_kepler_poinsot") == 0) extF = std::make_shared<RepulsiveKeplerPoinsot>();
+	else if(type_str.compare("alignment_trap") == 0) extF = std::make_shared<AlignmentTrap>();
 	else throw oxDNAException("Invalid force type `%s\'", type_str.c_str());
 
 	string group = string("default");
