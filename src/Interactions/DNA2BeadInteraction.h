@@ -13,12 +13,18 @@
 #include "../Particles/MicroBead.h"
 #include "DNAInteraction.h"
 
+#define S_MULTIPLIER 1.122462048309373
+
 class DNA2BeadInteraction : public DNA2Interaction {
 protected:
     bool include_beads;
     std::string bead_file;
 
+    number sigma;
+    number epsilon;
+
     std::vector<input_file> get_beadblocks();
+    number shifted_wca(const LR_vector &displacement, LR_vector &force, number distance, bool update_forces);
 
     number dna_bead_interactions(MicroBead *p, BaseParticle *q, bool update_forces);
 public:

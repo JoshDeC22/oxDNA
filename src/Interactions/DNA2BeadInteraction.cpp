@@ -90,14 +90,40 @@ std::vector<input_file> DNA2BeadInteraction::get_beadblocks() {
     return bead_blocks;
 }
 
+number DNA2BeadInteraction::shifted_wca(const LR_vector &displacement, LR_vector &force, number distance, bool update_forces) {
+    const number r = displacement.module();
+
+    if (r >= distance) {
+        return 0.0;
+    }
+
+    const number s = r - distance + S_MULTIPLIER * sigma;
+
+    if (s <= 0.0 || r <= 0.0) {
+        throw oxDNAException("Invalid bead-particle overlap");
+    }
+
+    const number x = sigma / s;
+    const number x2 = x * x;
+    const number x6 = x2 * x2 * x2;
+
+    const number energy = 4.0 * epsilon * (x6 * x6 - x6 + 0.25);
+
+    if (update_forces) {
+        force = displacement * (24.0 * epsilon * x6 * (2.0 * x6 - 1.0) / (s * r));
+    }
+
+    return energy;
+}
+
 number DNA2BeadInteraction::dna_bead_interactions(MicroBead *p, BaseParticle *q, bool update_forces) {
-    MicroBead::AnchorResult result = p->get_anchor(q->index);
+    const MicroBead::AnchorResult result = p->get_anchor(q->index);
 
     number energy = 0.0;
 
     // Tethers
     if (result.attachment_exists) {
-        LR_vector dr = q->pos - result.anchor;
+        const LR_vector dr = q->pos - result.anchor;
 
         energy += 0.5 * p->anchor_stiffness * dr.norm();
 
@@ -106,27 +132,20 @@ number DNA2BeadInteraction::dna_bead_interactions(MicroBead *p, BaseParticle *q,
             q->force += F;
             p->force -= F;
 
-            LR_vector lever = result.anchor - p->pos;
-            LR_vector torque_global = lever.cross(-F);
+            const LR_vector lever = result.anchor - p->pos;
+            const LR_vector torque_global = lever.cross(-F);
 
             p->torque += p->orientationT * torque_global;
         }
     }
 
     // Excluded volume
-    LR_vector dr = q->pos - p->pos;
-    number r = dr.module();
-    number overlap = p->radius - r; 
+    LR_vector F = LR_vector(0.0, 0.0, 0.0);
+    energy += shifted_wca(_computed_r, F, p->radius, update_forces);
 
-    if (overlap > 0.0 && r > 1e-12) {
-        energy += 0.5 * p->ev_stiffness * overlap * overlap;
-
-        if (update_forces) {
-            LR_vector F = dr * (p->ev_stiffness * overlap / r);
-
-            q->force += F;
-            p->force -= F;
-        }
+    if (update_forces) {
+        q->force += F;
+        p->force -= F;
     }
 
     return energy;
@@ -140,6 +159,15 @@ void DNA2BeadInteraction::get_settings(input_file &inp) {
     if (include_beads) {
         getInputString(&inp, "bead_file", bead_file, 1);
     }
+
+    sigma = 0.3;
+    getInputNumber(&inp, "EV_length_scale", &sigma, 0);
+
+    epsilon = 2.0;
+    getInputNumber(&inp, "EV_energy_scale", &epsilon, 0);
+
+    const number stiffness = 72.0 * epsilon / (std::cbrt(2.0) * sigma * sigma);
+    OX_LOG(Logger::LOG_INFO, "Microbead excluded volume stiffness: %.6f", stiffness);
 }
 
 void DNA2BeadInteraction::init() {
