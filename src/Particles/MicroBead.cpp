@@ -12,48 +12,20 @@
 void MicroBead::add_site(const LR_vector &position, unsigned int target_nucleotide) { LR_vector local_position = orientationT * (position - pos);
 
     // Check whether the tether site lies on the surface of the micro bead.
-    if (local_position.module() - radius - surface_offset > tolerance) {
-        throw oxDNAException("Error in micro bead %zu: the given tether position (%f, %f, %f) does not lie on the surface of the micro bead.", id, position.x, position.y, position.z);
+    if (local_position.module() - radius < 0 ) {
+        throw oxDNAException("Error in micro bead %zu: the given tether position (%f, %f, %f) is inside the microbead.", id, position.x, position.y, position.z);
     }
 
     InteractionSite site = { local_position, target_nucleotide };
 
     sites.emplace_back(site);
 }
-void MicroBead::calc_rot_axes() {
-    if (constrained) {
-        for (size_t i = 0; i < n_midpoints; i += 2) {
-            LR_vector midpoint = (sites[i].local_position + sites[i + 1].local_position);
-            midpoint = midpoint / midpoint.module();
-
-            rot_axes.emplace_back(midpoint);
-        }
-
-        for (size_t i = 2 * n_midpoints; i < sites.size(); i++) {
-            LR_vector axis = sites[i].local_position / sites[i].local_position.module();
-            rot_axes.emplace_back(axis);
-        }
-    }
-}
 
 MicroBead::MicroBead(input_file &inp) : BaseParticle() {
     getInputNumber(&inp, "radius", &radius, 1);
-    getInputNumber(&inp, "offset", &surface_offset, 1);
     getInputNumber(&inp, "anchor_stiffness", &anchor_stiffness, 1);
-    getInputNumber(&inp, "rotation_stiffness", &rot_stiffness, 1);
-
-    ev_stiffness = EV_STIFF;
-    getInputNumber(&inp, "excluded_stiffness", &ev_stiffness, 1);
 
     getInputUInt(&inp, "id", &id, 1);
-
-    if (getInputBool(&inp, "constrained", &constrained, 0) == KEY_NOT_FOUND) {
-        constrained = false;
-    }
-
-    if (getInputUInt(&inp, "num_midpoints", &n_midpoints, 0) == KEY_NOT_FOUND) {
-        n_midpoints = 0;
-    }
 
     std::string particles_str;
     getInputString(&inp, "particle", particles_str, 1);
@@ -80,10 +52,6 @@ MicroBead::MicroBead(input_file &inp) : BaseParticle() {
         throw oxDNAException("Error in micro bead %zu: found a different number of anchors and anchored particles. Found %zu anchored particles and %zu anchors.", id, particles.size(), anchors.size() / 3);
     }
 
-    if (n_midpoints > particles.size() / 2) {
-        throw oxDNAException("Error in micro bead %zu: too many midpoints. Expected a maximum of %zu, got %zu", particles.size() / 2, n_midpoints);
-    }
-
     size_t ind = 0;
     for (unsigned int particle : particles) {
         LR_vector anchor_position = LR_vector(anchors[ind], anchors[ind + 1], anchors[ind + 2]);
@@ -93,8 +61,6 @@ MicroBead::MicroBead(input_file &inp) : BaseParticle() {
     }
 
     int_centers.resize(sites.size());
-
-    calc_rot_axes();
 }
 
 void MicroBead::set_positions() {
