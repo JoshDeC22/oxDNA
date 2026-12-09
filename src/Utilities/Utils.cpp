@@ -174,6 +174,7 @@ char encode_bead(int b) {
         default:
             return 'X';
     }
+}
 
 double lexical_cast(const std::string &token, NumberParseMode mode) {
 	if(mode == NumberParseMode::Standard) {
