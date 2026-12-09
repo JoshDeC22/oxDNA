@@ -116,19 +116,19 @@ number DNA2BeadInteraction::shifted_wca(const LR_vector &displacement, LR_vector
     return energy;
 }
 
-number DNA2BeadInteraction::dna_bead_interactions(MicroBead *p, BaseParticle *q, bool update_forces) {
+number DNA2BeadInteraction::dna_bead_interactions(MicroBead *p, BaseParticle *q, const LR_vector &r, bool update_forces) {
     const MicroBead::AnchorResult result = p->get_anchor(q->index);
 
     number energy = 0.0;
 
     // Tethers
     if (result.attachment_exists) {
-        const LR_vector dr = q->pos - result.anchor;
+        const LR_vector dr = _box->min_image(q->pos, result.anchor);
 
         energy += 0.5 * p->anchor_stiffness * dr.norm();
 
         if (update_forces) {
-            LR_vector F = dr * (-p->anchor_stiffness);
+            LR_vector F = dr * p->anchor_stiffness;
             q->force += F;
             p->force -= F;
 
@@ -140,8 +140,10 @@ number DNA2BeadInteraction::dna_bead_interactions(MicroBead *p, BaseParticle *q,
     }
 
     // Excluded volume
-    LR_vector F = LR_vector(0.0, 0.0, 0.0);
-    energy += shifted_wca(_computed_r, F, p->radius, update_forces);
+    const number exclusion_distance = (q->type == BEAD) ? p->radius + static_cast<MicroBead*>(q)->radius : p->radius;
+
+    LR_vector F;
+    energy += shifted_wca(r, F, exclusion_distance, update_forces);
 
     if (update_forces) {
         q->force += F;
@@ -243,7 +245,7 @@ void DNA2BeadInteraction::read_topology(int *N_strands, std::vector<BaseParticle
                     }
                 }
                 else {
-                    p->type = B_B;
+                    p->type = BEAD;
                 }
             }
 
@@ -277,17 +279,16 @@ void DNA2BeadInteraction::allocate_particles(std::vector<BaseParticle *> &partic
 }
 
 number DNA2BeadInteraction::pair_interaction_nonbonded(BaseParticle *p, BaseParticle *q, bool compute_r, bool update_forces) {
-    number energy;
-
-    if (MicroBead* bead = dynamic_cast<MicroBead*>(p)) {
-        energy = dna_bead_interactions(bead, q, update_forces);
-    }
-    else if (MicroBead* bead2 = dynamic_cast<MicroBead*>(q)) {
-        energy = dna_bead_interactions(bead2, p, update_forces);
-    }
-    else {
-        energy = DNA2Interaction::pair_interaction_nonbonded(p, q, compute_r, update_forces);
+    if (compute_r) {
+        _computed_r = _box->min_image(p->pos, q->pos);
     }
 
-    return energy;
+    if (p->type == BEAD) {
+        return dna_bead_interactions(static_cast<MicroBead*>(p), q, _computed_r, update_forces);
+    }
+    else if (q->type == BEAD) {
+        return dna_bead_interactions(static_cast<MicroBead*>(q), p, -_computed_r, update_forces);
+    }
+
+    return DNA2Interaction::pair_interaction_nonbonded(p, q, false, update_forces); // Don't compute r twice
 }

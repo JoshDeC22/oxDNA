@@ -26,7 +26,7 @@ protected:
     std::vector<input_file> get_beadblocks();
     number shifted_wca(const LR_vector &displacement, LR_vector &force, number distance, bool update_forces);
 
-    number dna_bead_interactions(MicroBead *p, BaseParticle *q, bool update_forces);
+    number dna_bead_interactions(MicroBead *p, BaseParticle *q, const LR_vector &r, bool update_forces);
 public:
     DNA2BeadInteraction() : DNAInteraction() {};
     ~DNA2BeadInteraction() {};
