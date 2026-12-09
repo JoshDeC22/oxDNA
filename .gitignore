@@ -37,7 +37,7 @@ compile_commands.json
 # Build directories
 build/
 pybuild/
-cuda/
+/cuda/
 docs/oxpy/doctrees
 venv/
 

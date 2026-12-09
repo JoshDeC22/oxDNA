@@ -5,7 +5,7 @@ from collections import namedtuple
 from copy import deepcopy
 from typing import List
 from oxDNA_analysis_tools.UTILS.oat_multiprocesser import oat_multiprocesser
-from oxDNA_analysis_tools.UTILS.RyeReader import get_confs, describe, strand_describe, conf_to_str, get_top_string
+from oxDNA_analysis_tools.UTILS.RyeReader import get_confs, describe, strand_describe, conf_to_str, get_top_string, set_extension, CONF_EXTS
 from oxDNA_analysis_tools.UTILS.data_structures import Configuration, System, TopInfo, TrajInfo
 
 
@@ -25,15 +25,22 @@ def compute(ctx:ComputeContext, chunk_size:int, chunk_id:int):
     return [''.join(out) for out in outstr]
 
 def write_topologies(system:System, indexes:List[List[int]], outfiles:List[str], old_format=False):
-    top_names = [o+ ".top" for o in outfiles]
+    top_names = [set_extension(o, '.top', strip=CONF_EXTS) for o in outfiles]
     for idx, top_name in zip(indexes, top_names):
         idx = set(idx)
         new_sys = deepcopy(system)
         for s in new_sys:
-            if s[0].n3 != None and s[0].id != s[-1].n5:
-                log(f"Strand {s.id} is circular. Subsetting the trajectory will cut circular strands", level='warning')
-            s.monomers = [n for n in s if n.id in idx]
-            
+            kept = [n for n in s if n.id in idx]
+            # Use the strand attribute rather than n3/n5 of the first/last monomer:
+            # which end comes first depends on the topology format.
+            if s.is_circular() and len(kept) > 0:
+                if len(kept) < len(s):
+                    log(f"Circular strand {s.id} is only partially included in {top_name}, it will be written as a linear strand", level='warning')
+                    s.circular = False
+                elif old_format:
+                    log(f"The old topology format cannot represent circular strands, strand {s.id} will be written as a linear strand in {top_name}", level='warning')
+            s.monomers = kept
+
         new_sys.strands = [s for s in new_sys if len(s.monomers) > 0]
 
         with open(top_name, 'w+') as f:
@@ -58,7 +65,7 @@ def subset(traj_info:TrajInfo, top_info:TopInfo, system:System, indexes:List[Lis
     # Create a ComputeContext which defines the problem to pass to the worker processes 
     ctx = ComputeContext(traj_info, top_info, indexes)
 
-    dat_names = [o+ ".dat" for o in outfiles]
+    dat_names = [set_extension(o, '.dat', strip=['.top'], keep=CONF_EXTS) for o in outfiles]
     files = [open(f, 'w+') for f in dat_names]
     def callback(i, r):
         for f, subset in zip(files, r):
