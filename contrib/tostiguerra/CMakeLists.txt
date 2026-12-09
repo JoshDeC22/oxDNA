@@ -49,7 +49,7 @@ IF(CMAKE_BUILD_TYPE MATCHES Debug)
 ELSEIF(MPI)
 	SET(annamo_oxdna_target oxDNA_mpi)
 ELSE()
-	SET(annamo_oxdna_target oxDNA)
+	SET(annamo_oxdna_target oxDNA_bead)
 ENDIF()
 set(annamo_test_args
 	--oxdna $<TARGET_FILE:${annamo_oxdna_target}>
