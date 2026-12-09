@@ -91,9 +91,7 @@ int decode_bead(char c) {
     c = toupper(c);
     switch (c) {
         case 'B':
-            return B_B;
-        case 'J':
-            return B_DUMMY;
+            return BEAD;
         default:
             return P_INVALID;
     }
@@ -167,10 +165,8 @@ char encode_base(int b) {
 
 char encode_bead(int b) {
     switch (b) {
-        case B_B:
+        case BEAD:
             return 'B';
-        case B_DUMMY:
-            return 'J';
         default:
             return 'X';
     }

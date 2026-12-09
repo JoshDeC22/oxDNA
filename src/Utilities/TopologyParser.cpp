@@ -185,7 +185,7 @@ int TopologyParser::parse_old_bead_topology(std::vector<BaseParticle *> &particl
 				p->type = i_base % 4;
 			}
             else if (i_base > 4) {
-                p->type = B_B;
+                p->type = BEAD;
             }
 			else {
 				p->type = 3 - ((3 - i_base) % 4);
