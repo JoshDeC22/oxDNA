@@ -7,7 +7,7 @@ IF(CMAKE_BUILD_TYPE MATCHES Debug)
 ELSEIF(MPI)
 	SET(exe_name oxDNA_mpi)
 ELSE()
-	SET(exe_name oxDNA)
+	SET(exe_name oxDNA_bead)
 ENDIF()
 
 set(legacy_SOURCES
